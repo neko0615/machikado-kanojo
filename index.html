@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>街かど彼女</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: やさしく、写真が主役の道具
+   IDEA: 街歩きのフォトアルバム。左に写真、右に彼女のプロフィール帳
+   PICTURE: アップロードした写真(タップで立ち位置)と合成結果
+   COLOUR and TYPE: 白地、墨色、アクセントはコーラル。Zen Maru Gothic
+   LAYOUT: 写真が大きく、設定は1列。600px以下で縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf8,#141316);--card:light-dark(#fff,#1d1c20);--ink:light-dark(#1f1d22,#eeebe6);--sub:light-dark(#6c6870,#a6a1aa);--line:light-dark(#e6e2dd,#2f2d33);--ac:#e8576b;--ac2:light-dark(#fde8eb,#3a2228)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(4vw,16px) 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+h1{font-size:32px;line-height:1.1;margin:0}
+header p{margin:0;color:var(--sub);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:12px max(4vw,16px) 40px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+h2{font-size:18px;margin:0 0 10px}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:light-dark(#efece8,#232227);min-height:300px;display:grid;place-items:center;cursor:crosshair}
+.stage img{display:block;width:100%;height:auto}
+.stage .empty{padding:40px 20px;text-align:center;color:var(--sub)}
+.pin{position:absolute;width:28px;height:28px;margin:-28px 0 0 -14px;pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+label.f{display:block;font-size:14px;color:var(--sub);margin:12px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ac2);border-color:var(--ac);color:var(--ink)}
+.btn.main{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+input[type=text],input[type=password],textarea,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.side{display:grid;gap:16px;align-content:start}
+.note{font-size:13px;color:var(--sub);margin:6px 0 0}
+.msg{margin:10px 0 0;font-size:14px;min-height:1.6em}
+.msg.err{color:#d23a4f}
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
+.results figure{margin:0}.results img{width:100%;border-radius:10px;display:block;cursor:zoom-in}
+.results figcaption{font-size:13px;color:var(--sub)}
+.ref{display:flex;gap:12px;align-items:center}.ref>div{display:flex;flex-wrap:wrap;gap:8px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--ac2);font-size:14px;cursor:pointer}.chk input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--ac)}
+#looks.off{opacity:.45}
+.ref img{width:84px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+#big{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;padding:16px;z-index:9}
+#big img{max-width:100%;max-height:100%;border-radius:8px}
+details summary{cursor:pointer;font-size:14px;color:var(--sub)}
+</style>
+</head>
+<body>
+<header><h1>街かど彼女</h1><p>街の写真に、あなただけの架空の彼女をAIで描き込みます</p></header>
+<main>
+<section class="card">
+  <h2>1. 街の写真・動画</h2>
+  <div class="row">
+    <button class="btn" id="pick">写真・動画を選ぶ</button>
+    <input type="file" id="file" accept="image/*,video/*" hidden>
+    <span class="note" id="fname">ドラッグ&ドロップでも追加できます</span>
+  </div>
+  <div id="vbox" hidden>
+    <label class="f" for="vt">動画から使う場面を選ぶ</label>
+    <input type="range" id="vt" min="0" max="1000" value="0">
+    <video id="vid" muted playsinline style="width:100%;border-radius:12px;display:block"></video>
+    <div class="row"><button class="btn" id="grab">この場面を使う</button></div>
+  </div>
+  <div class="stage" id="stage"><div class="empty">ここに写真が表示されます。<br>写真をタップすると、彼女が立つ位置を指定できます。</div></div>
+  <p class="note" id="posnote">立ち位置:おまかせ(写真をタップで指定)</p>
+  <div class="row">
+    <button class="btn main" id="gen" disabled>彼女を合成する</button>
+    <button class="btn" id="clearpin" hidden>立ち位置をおまかせに戻す</button>
+  </div>
+  <p class="msg" id="msg"></p>
+  <h2 style="margin-top:18px">できあがり</h2>
+  <p class="note">画像は長押し(スマホ)または右クリック(PC)で保存できます。タップで拡大。</p>
+  <div class="results" id="results"><p class="note">まだありません。</p></div>
+</section>
+
+<div class="side">
+<section class="card">
+  <h2>2. 彼女の設定</h2>
+  <label class="f">彼女の見た目</label>
+  <div class="ref"><img id="refimg" alt="彼女の参考画像" hidden><div>
+    <button class="btn" id="upref">参考画像をアップロード</button>
+    <input type="file" id="reffile" accept="image/*" hidden>
+    <button class="btn" id="mkref">設定から全身画像をつくる</button>
+    <button class="btn" id="delref" hidden>参考画像を外す</button>
+  </div></div>
+  <p class="note" id="refnote">好きなキャラの絵やAIでつくった画像を入れると、その子に合わせて合成します。入れない場合は下の設定から描きます。</p>
+  <label class="chk" id="okbox" hidden><input type="checkbox" id="refok"> この画像は実在の人物の写真ではありません(自作の絵・AI生成の架空キャラなどです)</label>
+  <p class="note">実在の人(知人・有名人など)の写真を本人の許可なく使うことはできません。他の人の作品の場合は、個人で楽しむ範囲にとどめてください。</p>
+  <label class="f">絵のタッチ</label><div class="seg" data-k="style"></div>
+  <div id="looks">
+  <label class="f">年代</label><div class="seg" data-k="age"></div>
+  <label class="f">髪型</label><div class="seg" data-k="hair"></div>
+  <label class="f">髪色</label><div class="seg" data-k="hairColor"></div>
+  <label class="f">服装</label><div class="seg" data-k="outfit"></div>
+  </div>
+  <label class="f">ポーズ</label><div class="seg" data-k="pose"></div>
+  <label class="f">距離・写り方</label><div class="seg" data-k="shot"></div>
+  <label class="f">カメラアングル</label><div class="seg" data-k="angle"></div>
+  <p class="note">おまかせでもAIが写真から判断します。うまく合わないときに指定してください。</p>
+  <label class="f" for="extra">そのほかの特徴(自由に)</label>
+  <textarea id="extra" placeholder="例:丸メガネ、白いトートバッグ、やわらかい笑顔"></textarea>
+</section>
+<section class="card">
+  <h2>3. AIの設定</h2>
+  <label class="f" for="key">Gemini APIキー</label>
+  <input type="password" id="key" autocomplete="off" placeholder="AIza...">
+  <p class="note">キーはこの端末のブラウザにだけ保存され、Googleへの送信にのみ使います。<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>で取得できます。生成ごとに料金がかかる場合があります。</p>
+  <details style="margin-top:10px" open><summary>スマホで使うとき</summary>
+    <p class="note">ファイルをLINEやClaudeアプリ、ファイルアプリのプレビューで開くと、通信が止められて動きません。iPhoneはSafari、AndroidはChromeで、URLのあるページとして開く必要があります。うまくいかない場合は、パソコンのChromeで開いてください。</p>
+  </details>
+  <details style="margin-top:10px"><summary>詳細設定</summary>
+    <label class="f" for="model">モデル名</label>
+    <input type="text" id="model">
+    <p class="note">新しい画像モデルが出たら、ここを書き換えるだけで切り替えられます。</p>
+  </details>
+</section>
+</div>
+</main>
+<div id="big"><img alt="拡大表示"></div>
+
+<script>
+{
+const OPT={
+  style:[["photo","実写風"],["anime","アニメ風"],["illust","イラスト風"]],
+  age:[["early20s","20代前半"],["late20s","20代後半"],["30s","30代"]],
+  hair:[["long","ロング"],["bob","ボブ"],["pony","ポニーテール"],["short","ショート"],["wavy","ゆるふわ"]],
+  hairColor:[["black","黒"],["darkbrown","こげ茶"],["milktea","ミルクティー"],["ash","アッシュ"],["auburn","赤みブラウン"]],
+  outfit:[["coat","ロングコート"],["knit","ニットとスカート"],["dress","ワンピース"],["casual","パーカーとデニム"],["office","オフィスカジュアル"]],
+  shot:[["auto","おまかせ"],["full","全身"],["half","上半身"],["close","接写(胸から上)"],["face","顔のアップ"],["feet","足元(並んで歩く)"]],
+  angle:[["auto","おまかせ"],["high","見下ろし"],["eye","目線の高さ"],["low","ローアングル"]],
+  pose:[["walk","並んで歩く"],["look","振り返って笑う"],["wait","待ち合わせ中"],["back","後ろ姿"],["peace","こちらにピース"]]
+};
+const EN={
+  photo:"photorealistic, indistinguishable from a real photograph",anime:"drawn in a clean Japanese anime style, while the background photo stays photographic",illust:"drawn as a soft hand-drawn illustration, while the background photo stays photographic",
+  early20s:"in her early twenties",late20s:"in her late twenties","30s":"in her thirties",
+  long:"long straight hair",bob:"a chin-length bob",pony:"a ponytail",short:"a short haircut",wavy:"soft wavy medium-length hair",
+  black:"black",darkbrown:"dark brown",milktea:"light milk-tea beige",ash:"ash grey-brown",auburn:"auburn",
+  coat:"a long beige trench coat over a simple outfit",knit:"a cozy knit sweater and a midi skirt",dress:"a simple one-piece dress",casual:"a hoodie and jeans with sneakers",office:"smart office-casual clothes",
+  full:"Framing: her whole body from head to feet is visible in the frame.",half:"Framing: she is close to the camera and visible from about the waist up; the lower part of her body is cut off by the bottom edge of the frame.",close:"Framing: a close-up. She is very close to the camera in the foreground, shown from the chest up and filling a large part of the frame, while the street stays behind her as the background. Because she is close, the background behind her may get slightly softer, as with a real lens focused on her.",feet:"Framing: an ordinary, casual 'walking together' snapshot looking down at the pavement: only her lower legs and shoes are visible (plus optionally the photographer's own shoes beside hers), wearing everyday clothes such as jeans, a long skirt or a coat hem with sneakers or boots. A wholesome everyday photo; the focus is on the shoes and the act of walking side by side, not on her body.",
+  face:"Framing: an extreme close-up of her face and shoulders right in front of the camera, filling much of the frame, with the street visible around her and softly out of focus.",
+  auto:"",high:"The photo is taken from a high angle looking down, so show her from above: top of the head and shoulders visible, body foreshortened toward the feet, her feet planted on the ground plane far below the camera.",eye:"The photo is taken at roughly eye level, so the horizon passes near her head height.",low:"The photo is taken from a low angle looking up, so show her from below: legs and lower body appear larger, chin and underside of the face visible, head converging toward the sky, with the horizon low in the frame.",
+  walk:"walking naturally along the street as if on a date",look:"glancing back over her shoulder toward the camera with a gentle smile",wait:"standing and waiting as if meeting someone, looking at her phone",back:"seen from behind, walking away",peace:"facing the camera and making a cheerful peace sign"
+};
+const FALLBACK=["gemini-3.1-flash-image-preview","gemini-2.5-flash-image","gemini-3-pro-image-preview"];
+const DEF={style:"photo",age:"early20s",hair:"long",hairColor:"darkbrown",outfit:"coat",pose:"walk",angle:"auto",shot:"auto",extra:"",model:"gemini-3.1-flash-image-preview",key:"",ref:"",refKind:"",refOk:false};
+const $=id=>document.getElementById(id);
+let st={...DEF};
+try{Object.assign(st,JSON.parse(localStorage.getItem("gf-app")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("gf-app",JSON.stringify(st))}catch(e){}};
+let photo=null,pin=null,busy=false;
+
+document.querySelectorAll(".seg").forEach(el=>{
+  const k=el.dataset.k;
+  el.innerHTML=OPT[k].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${st[k]===v}">${l}</button>`).join("");
+  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st[k]=b.dataset.v;save();el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+});
+$("extra").value=st.extra;$("key").value=st.key;$("model").value=st.model;
+$("extra").oninput=e=>{st.extra=e.target.value;save()};
+$("key").oninput=e=>{st.key=e.target.value.trim();save();upd()};
+$("model").oninput=e=>{st.model=e.target.value.trim()||DEF.model;save()};
+const up=()=>st.ref&&st.refKind==="upload";
+const showRef=()=>{const has=!!st.ref;$("refimg").hidden=!has;$("delref").hidden=!has;if(has)$("refimg").src=st.ref;
+  $("mkref").textContent=has&&!up()?"全身画像をつくり直す":"設定から全身画像をつくる";
+  $("okbox").hidden=!up();$("refok").checked=!!st.refOk;$("looks").classList.toggle("off",up());
+  $("refnote").textContent=up()?"この参考画像の子に合わせて合成します(年代・髪型・服装の設定より画像が優先されます)。":st.ref?"設定からつくった全身画像を使い、毎回同じ彼女で合成します。":"好きなキャラの絵やAIでつくった画像を入れると、その子に合わせて合成します。入れない場合は下の設定から描きます。";
+  upd()};
+$("delref").onclick=()=>{st.ref="";st.refKind="";st.refOk=false;save();showRef()};
+$("upref").onclick=()=>$("reffile").click();
+$("reffile").onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
+  const src=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(f)});
+  st.ref=await shrink(src,1024);st.refKind="upload";st.refOk=false;save();showRef();say("参考画像を入れました。架空のキャラであることを確認するチェックを入れてください。")};
+$("refok").onchange=e=>{st.refOk=e.target.checked;save();upd()};
+
+const say=(t,err)=>{const m=$("msg");m.className="msg"+(err?" err":"");m.innerHTML=t};
+const upd=()=>{$("gen").disabled=busy||!photo||(up()&&!st.refOk)};
+
+// ---- 写真・動画の読み込み
+$("pick").onclick=()=>$("file").click();
+$("file").onchange=e=>e.target.files[0]&&load(e.target.files[0]);
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)load(f)});
+function load(f){
+  $("fname").textContent=f.name;
+  if(f.type.startsWith("video/")){
+    const v=$("vid");v.src=URL.createObjectURL(f);$("vbox").hidden=false;
+    v.onloadedmetadata=()=>{v.currentTime=Math.min(1,v.duration/2)};
+    $("vt").oninput=()=>{if(v.duration)v.currentTime=v.duration*$("vt").value/1000};
+    say("動画から使いたい場面を選んで「この場面を使う」を押してください。");
+    return;
+  }
+  $("vbox").hidden=true;
+  const r=new FileReader();r.onload=()=>setPhoto(r.result);r.readAsDataURL(f);
+}
+$("grab").onclick=()=>{const v=$("vid");const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);setPhoto(c.toDataURL("image/jpeg",.92))};
+function setPhoto(src){
+  // 送信サイズを抑えるため長辺1536pxに縮小
+  const im=new Image();im.onload=()=>{
+    const s=Math.min(1,1536/Math.max(im.width,im.height));const c=document.createElement("canvas");
+    c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    photo={data:c.toDataURL("image/jpeg",.9),w:c.width,h:c.height};pin=null;drawStage();upd();say("写真を読み込みました。立ち位置をタップするか、そのまま「彼女を合成する」を押してください。");
+  };im.src=src;
+}
+function drawStage(){
+  const s=$("stage");s.innerHTML=`<img src="${photo.data}" alt="アップロードした街の写真">`+(pin?`<svg class="pin" style="left:${pin.x*100}%;top:${pin.y*100}%" viewBox="0 0 28 28"><path d="M14 27C14 27 4 16 4 10a10 10 0 0 1 20 0c0 6-10 17-10 17z" fill="#e8576b" stroke="#fff" stroke-width="2"/><circle cx="14" cy="10" r="3.5" fill="#fff"/></svg>`:"");
+  $("posnote").textContent="立ち位置:"+(pin?posText(pin).ja:"おまかせ(写真をタップで指定)");$("clearpin").hidden=!pin;
+}
+$("stage").onclick=e=>{if(!photo)return;const r=e.currentTarget.getBoundingClientRect();pin={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};drawStage()};
+$("clearpin").onclick=()=>{pin=null;drawStage()};
+function posText(p){
+  const h=p.x<.33?["left","左"]:p.x>.67?["right","右"]:["center","中央"];
+  const d=p.y>.75?["in the near foreground, fairly large","手前"]:p.y>.5?["at a middle distance","中くらいの距離"]:["further away in the background, small","奥"];
+  return{hz:`on the ${h[0]} side of the frame`,en:`on the ${h[0]} side of the frame, ${d[0]}, with her feet at about ${Math.round(p.x*100)}% from the left and ${Math.round(p.y*100)}% from the top of the image`,ja:`${h[1]}・${d[1]}`};
+}
+
+// ---- プロンプト
+function who(){
+  if(up())return `an adult woman based on the fictional character shown in the reference image`+(st.extra?`. Additional details (from the user, in Japanese): ${st.extra}`:"")+`. She is a fictional character and must not be made to look like any real person`;
+  return `an original fictional adult Japanese woman ${EN[st.age]}, with ${EN[st.hair]} in ${EN[st.hairColor]}, wearing ${EN[st.outfit]}`+(st.extra?`. Additional details (from the user, in Japanese): ${st.extra}`:"")+`. She is a made-up character and must not resemble any real person, celebrity, or existing anime or game character`;
+}
+function editPrompt(){
+  return `Edit the first image, which is a street photo. Add exactly one person into the scene: ${who()}.`+
+  (up()?` The second image is a reference of the character: reproduce her face, hairstyle, hair color, outfit and overall look faithfully, adapted to the rendering style below. Always depict her as an adult.`:st.ref?` She must be the same woman as in the second image: same face, hairstyle, hair color and outfit.`:"")+
+  ` She is ${EN[st.pose]}, positioned ${pin?(st.shot==="auto"||st.shot==="full"?posText(pin).en:posText(pin).hz):"wherever she fits most naturally in the scene"}.`+(EN[st.shot]?" "+EN[st.shot]:"")+` Render her ${EN[st.style]}.`+
+  ` Camera angle: first analyze the background photo's camera height, tilt and horizon line, then render her as if photographed by that same camera from that same viewpoint.`+(EN[st.angle]?" "+EN[st.angle]:"")+
+  (st.ref?` Use the reference image only for her identity and appearance; ignore its camera angle, pose and framing, and re-draw her from the background photo's viewpoint.`:"")+
+  ` Match the photo's perspective and vanishing points, lens distortion, a realistic scale relative to nearby objects and people, the direction and color of the light, shadows on the ground, color grading, noise and depth of field, so she looks like she was really there when the photo was taken.`+(["half","close","face","feet"].includes(st.shot)?` Keep the street background the same scene and viewpoint, with the same aspect ratio; only the area she covers and the focus may change.`:` Keep everything else in the photo unchanged, with the same framing and aspect ratio.`)+` Return only the edited image.`;
+}
+function refPrompt(){
+  return `Create a full-body reference photo of ${who()}. Neutral pose, standing, facing the camera, plain light grey studio background, soft even lighting, ${EN[st.style]}. Vertical 3:4 image.`;
+}
+
+// ---- Gemini API
+async function callGemini(parts){
+  if(!st.key)throw new Error("APIキーが入っていません。右の「3. AIの設定」に入力してください。");
+  // 指定モデルが廃止・未対応なら、新しい順に自動で切り替える
+  const models=[...new Set([st.model,...FALLBACK])];let res,j,lastErr="";
+  for(const m of models){
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+    try{res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":st.key},
+      body:JSON.stringify({contents:[{role:"user",parts}],generationConfig:{responseModalities:["TEXT","IMAGE"]}})});}
+    catch(e){throw new Error("Googleのサーバーに接続できませんでした("+e.message+")。ファイルをアプリ内のプレビュー画面で開いていると通信が止められます。下の「スマホで使うとき」を確認してください。")}
+    j=await res.json().catch(()=>({}));
+    if(res.ok){if(m!==st.model){st.model=m;save();$("model").value=m}break}
+    lastErr=(j.error&&j.error.message)||("HTTP "+res.status);
+    if(res.status===400&&/api key/i.test(lastErr))throw new Error("APIキーが正しくないようです。コピーし直して貼り付けてください。("+lastErr+")");
+    if(res.status===403)throw new Error("このAPIキーでは使えません。AI Studioでキーとプロジェクトの設定を確認してください。("+lastErr+")");
+    if(res.status===429)throw new Error("利用上限に達しました。少し待つか、AI Studioで料金プランを確認してください。("+lastErr+")");
+    if(res.status!==404&&!/not found|not supported|does not support/i.test(lastErr))break;
+  }
+  if(!res.ok)throw new Error("エラー:"+lastErr);
+  const ps=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];
+  const img=ps.find(p=>p.inlineData||p.inline_data);
+  if(!img){const t=ps.map(p=>p.text||"").join(" ").trim();const fr=j.candidates&&j.candidates[0]&&j.candidates[0].finishReason;
+    throw new Error("画像が返ってきませんでした"+(fr?`(${fr})`:"")+(t?":"+t:"")+"。設定や写真を変えてもう一度お試しください。");}
+  const d=img.inlineData||img.inline_data;return `data:${d.mimeType||d.mime_type||"image/png"};base64,${d.data}`;
+}
+const part=dataUrl=>{const m=dataUrl.match(/^data:([^;]+);base64,(.*)$/);return{inline_data:{mime_type:m[1],data:m[2]}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function run(btn,label,fn){
+  if(busy)return;busy=true;upd();const old=btn.innerHTML;btn.disabled=true;btn.innerHTML=`<span class="spin"></span>${label}`;
+  say(`<span class="spin"></span>AIが描いています。20〜60秒ほどかかります…`);
+  try{await fn()}catch(e){say(esc(e.message),true)}finally{busy=false;btn.innerHTML=old;btn.disabled=false;upd()}
+}
+// 基準画像はブラウザ保存の容量に収まるよう縮小
+const shrink=(src,max)=>new Promise(ok=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.88))};im.onerror=()=>ok(src);im.src=src});
+const shots=[];
+$("gen").onclick=()=>run($("gen"),"合成中…",async()=>{
+  const parts=[{text:editPrompt()},part(photo.data)];if(st.ref)parts.push(part(st.ref));
+  const out=await callGemini(parts);
+  const lab=OPT.pose.find(p=>p[0]===st.pose)[1];
+  shots.unshift({src:out,cap:`${lab}・${new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})}`});
+  $("results").innerHTML=shots.map((s,i)=>`<figure><img src="${s.src}" data-i="${i}" alt="合成結果 ${i+1}"><figcaption>${esc(s.cap)}</figcaption></figure>`).join("");
+  say("できました。下に追加しています。");
+});
+$("mkref").onclick=()=>run($("mkref"),"作成中…",async()=>{
+  const old=[st.ref,st.refKind];st.ref="";st.refKind="";
+  try{st.ref=await shrink(await callGemini([{text:refPrompt()}]),768)}catch(e){[st.ref,st.refKind]=old;showRef();throw e}
+  st.refOk=false;save();showRef();say("基準画像をつくりました。これ以降の合成で同じ彼女になります。");
+});
+$("results").onclick=e=>{const i=e.target.closest("img");if(!i)return;$("big").querySelector("img").src=i.src;$("big").style.display="grid"};
+$("big").onclick=()=>{$("big").style.display="none"};
+showRef();
+}
+</script>
+</body>
+</html>
